@@ -2,18 +2,20 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Color Blast: Marimba UI</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>绚色爆破</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@700;900&display=swap');
         
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
         
-        body {
-            margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+        html, body {
+            margin: 0; padding: 0; width: 100%; max-width: 100vw; height: 100%; max-height: 100dvh;
+            overflow: hidden;
             background-color: #121212; font-family: 'Inter', sans-serif;
-            color: #fff; display: flex; justify-content: center; align-items: center;
+            color: #fff;
         }
+        body { display: flex; justify-content: center; align-items: stretch; }
 
         .view { position: absolute; width: 100%; height: 100%; transition: opacity 0.4s; }
         .hidden { opacity: 0; pointer-events: none; z-index: -1; }
@@ -41,11 +43,15 @@
 
         .carousel-container {
             width: 100%; height: 60%;
-            overflow-x: scroll; overflow-y: hidden;
+            overflow-x: auto; overflow-y: hidden;
             display: flex; align-items: center;
             scroll-snap-type: x mandatory;
             padding: 0 50vw;
             -webkit-overflow-scrolling: touch;
+            touch-action: pan-x pinch-zoom;
+            overscroll-behavior-x: contain;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
         }
         .carousel-container::-webkit-scrollbar { display: none; }
 
@@ -64,7 +70,7 @@
 
         .card-content { pointer-events: none; text-align: center; }
         .lvl-num { font-size: 64px; font-weight: 900; color: #fff; }
-        .lvl-label { font-size: 14px; color: #888; text-transform: uppercase; letter-spacing: 2px; }
+        .lvl-label { font-size: 14px; color: #888; letter-spacing: 2px; }
         .lock-icon { font-size: 48px; margin-bottom: 20px; }
 
         @keyframes shake {
@@ -74,47 +80,159 @@
         }
         .shaking { animation: shake 0.3s ease-in-out; }
 
-        /* 新增：首页排行榜区 */
-        .menu-leaderboard {
-            position: absolute; bottom: 8%; width: 80%; max-width: 350px;
-            background: rgba(255,255,255,0.05); border-radius: 15px; padding: 12px 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5); backdrop-filter: blur(5px);
+        .menu-rank-trigger {
+            position: absolute; bottom: max(7%, env(safe-area-inset-bottom, 12px)); left: 50%; transform: translateX(-50%);
+            z-index: 12; padding: 10px 22px; font-size: 14px; font-weight: 800; letter-spacing: 1px;
+            color: #fff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 999px; cursor: pointer; backdrop-filter: blur(8px);
+            box-shadow: 0 8px 28px rgba(0,0,0,0.45);
         }
-        .menu-lb-title { font-size: 12px; color: #888; text-align: center; margin-bottom: 8px; letter-spacing: 2px; }
-        .menu-lb-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
-        .menu-lb-row:last-child { border-bottom: none; }
-        .menu-lb-name { color: #ccc; flex: 1; text-align: left; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .menu-rank-trigger:active { transform: translateX(-50%) scale(0.97); }
 
-        /* --- 游戏界面 --- */
-        #game-view { background: #1a1a1a; }
-        #game-container { position: relative; width: 100%; height: 100%; max-width: 600px; margin: 0 auto; }
-        canvas { display: block; width: 100%; height: 100%; }
-
-        .navbar {
-            position: absolute; top: max(20px, env(safe-area-inset-top)); width: 100%; padding: 0 20px;
-            display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+        .global-lb-modal {
+            position: fixed; inset: 0; z-index: 500; display: none; align-items: center; justify-content: center;
+            padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
         }
+        .global-lb-modal.is-open { display: flex; }
+        .global-lb-backdrop {
+            position: absolute; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px);
+        }
+        .global-lb-panel {
+            position: relative; z-index: 1; width: 100%; max-width: 380px; max-height: min(86vh, 640px);
+            display: flex; flex-direction: column;
+            background: rgba(28,28,30,0.98); border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 20px; box-shadow: 0 24px 60px rgba(0,0,0,0.55); overflow: hidden;
+        }
+        .global-lb-heading { text-align: center; font-size: 18px; font-weight: 900; padding: 20px 44px 4px; letter-spacing: 1px; }
+        .global-lb-sub { text-align: center; font-size: 12px; color: #888; letter-spacing: 1px; padding-bottom: 10px; }
+        .global-lb-your-bar {
+            margin: 0 14px 10px; padding: 12px 14px; border-radius: 12px;
+            background: rgba(105,240,174,0.12); border: 1px solid rgba(105,240,174,0.35);
+            font-size: 13px; font-weight: 700; text-align: center; line-height: 1.45;
+        }
+        .global-lb-your-bar em { font-style: normal; color: #69F0AE; font-weight: 900; }
+        .global-lb-list { flex: 1; overflow-y: auto; padding: 4px 16px 18px; -webkit-overflow-scrolling: touch; }
+        .global-lb-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 8px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .global-lb-row:last-child { border-bottom: none; }
+        .global-lb-rank { color: #888; width: 36px; font-weight: 800; }
+        .global-lb-name { flex: 1; color: #ddd; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .global-lb-score { font-weight: 900; color: #FFD740; }
+        .global-lb-row.is-me { background: rgba(255,255,255,0.04); border-radius: 8px; margin: 2px 0; }
+
+        .modal-x {
+            position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; z-index: 2;
+            border: none; border-radius: 50%; background: rgba(255,255,255,0.1); color: #fff;
+            font-size: 18px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .modal-x:active { transform: scale(0.92); }
+
+        /* --- 游戏界面：纵向 flex，一屏无滚动条 --- */
+        #game-view {
+            background: #1a1a1a;
+            width: 100%;
+            max-width: 100vw;
+            height: 100%;
+            max-height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 100vw;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .game-hud-row {
+            flex: 0 0 auto;
+            width: 100%;
+            max-width: 100vw;
+            padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 20;
+        }
+        .game-stage {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+            max-width: 100vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 0 max(0px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(0px, env(safe-area-inset-left));
+        }
+        .game-canvas-slot {
+            position: relative;
+            display: block;
+            line-height: 0;
+            max-width: 100%;
+            max-height: 100%;
+            margin: 0 auto;
+        }
+        #gameCanvas {
+            display: block;
+            touch-action: none;
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 100%;
+            aspect-ratio: 750 / 1334;
+        }
+
         .back-btn {
             width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.1);
             color: #fff; font-size: 20px; display: flex; justify-content: center; align-items: center;
             cursor: pointer; pointer-events: auto; backdrop-filter: blur(10px);
+            flex-shrink: 0;
         }
-        .current-level-tag { font-size: 18px; font-weight: 800; color: #666; margin-top: 10px; }
+        .current-level-tag { font-size: clamp(14px, 3.8vw, 18px); font-weight: 800; color: #888; margin-top: 4px; text-align: right; flex-shrink: 0; }
 
-        .hud-info { position: absolute; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-        .score-box { font-size: 26px; font-weight: 900; color: #FFD740; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
-        .step-box-container { background: rgba(255,255,255,0.2); padding: 2px 12px; border-radius: 12px; margin-top: 4px; transition: background 0.3s; }
-        .step-box-container.warning { background: rgba(255,82,82,0.9); }
+        .hud-info { display: flex; flex-direction: column; align-items: center; pointer-events: none; flex: 1; min-width: 0; }
+        .score-box { font-size: clamp(18px, 5vw, 26px); font-weight: 900; color: #FFD740; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .step-box-container { background: rgba(255,255,255,0.2); padding: 2px 12px; border-radius: 12px; margin-top: 4px; transition: background 0.25s, border-color 0.25s, box-shadow 0.25s; border: 1px solid transparent; }
+        .step-box-container.warning {
+            background: rgba(255, 82, 82, 0.14);
+            border-color: rgba(255, 82, 82, 0.45);
+            box-shadow: 0 0 0 1px rgba(255, 82, 82, 0.15);
+        }
         .step-box { font-size: 16px; font-weight: 700; color: #fff; }
+        .step-num { display: inline-block; font-weight: 900; transition: color 0.2s; }
+        .step-num.step-num--warn {
+            color: #FF5252;
+            animation: stepBreath 1.2s ease-in-out infinite;
+        }
+        @keyframes stepBreath {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
 
         .modal {
             display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px); z-index: 100;
+            background: rgba(0,0,0,0.78); backdrop-filter: blur(10px); z-index: 100;
             flex-direction: column; justify-content: center; align-items: center; pointer-events: auto;
+            padding: 20px 16px;
         }
-        .modal h2 { font-size: 48px; margin-bottom: 10px; text-transform: uppercase;}
+        .modal h2 { font-size: 48px; margin-bottom: 10px; text-transform: none; letter-spacing: 2px; }
+        .modal-panel {
+            position: relative; width: 100%; max-width: 340px;
+            background: rgba(28,28,30,0.98); border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 20px; padding: 28px 20px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+            text-align: center;
+        }
+        .modal-panel .modal-x { top: 8px; right: 8px; }
         
-        .leaderboard-container { width: 80%; max-width: 300px; background: rgba(255,255,255,0.1); border-radius: 15px; padding: 25px 15px; margin-bottom: 30px; text-align: center; }
+        .leaderboard-container { width: 100%; max-width: none; background: rgba(255,255,255,0.08); border-radius: 15px; padding: 20px 14px; margin: 0 0 20px; text-align: center; }
         .lb-title { font-size: 18px; color: #aaa; text-align: center; margin-bottom: 10px; letter-spacing: 2px; font-weight: bold;}
 
         .btn-main {
@@ -122,50 +240,98 @@
             background: #fff; color: #000; cursor: pointer; transform: scale(1); transition: transform 0.1s;
         }
         .btn-main:active { transform: scale(0.95); }
+
+        .modal-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; margin-top: 8px; }
+        .btn-outline {
+            padding: 16px 36px; font-size: 18px; font-weight: 800; border-radius: 40px;
+            background: transparent; color: #fff; border: 2px solid rgba(255,255,255,0.5);
+            cursor: pointer; transition: transform 0.1s, border-color 0.2s, background 0.2s;
+        }
+        .btn-outline:active { transform: scale(0.95); }
+        .btn-outline:hover { border-color: #fff; background: rgba(255,255,255,0.08); }
+
+        #combo-layer {
+            position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 55; overflow: hidden;
+        }
+        .combo-float {
+            position: absolute; transform: translate(-50%, -50%);
+            font-size: clamp(22px, 5vw, 34px); font-weight: 900; letter-spacing: 1px;
+            color: #FFD740; text-shadow: 0 2px 12px rgba(0,0,0,0.85), 0 0 20px rgba(255,215,64,0.35);
+            white-space: nowrap; animation: comboFloat 1s ease-out forwards;
+        }
+        @keyframes comboFloat {
+            0% { opacity: 0; transform: translate(-50%, -40%) scale(0.5); }
+            18% { opacity: 1; transform: translate(-50%, -55%) scale(1.12); }
+            100% { opacity: 0; transform: translate(-50%, -95%) scale(1); }
+        }
     </style>
 </head>
 <body>
 
     <div id="menu-view" class="view">
-        <div class="menu-title">COLOR BLAST</div>
+        <div class="menu-title">绚色爆破</div>
         
         <div class="player-profile" onclick="editPlayerName()">
-            <span id="menu-player-name">Player</span> ✎
-            <div class="total-score-display">TOTAL SCORE: <span id="menu-total-score" style="color:#FFD740">0</span></div>
+            <span id="menu-player-name">玩家</span> ✎
+            <div class="total-score-display">总分：<span id="menu-total-score" style="color:#FFD740">0</span></div>
         </div>
 
         <div class="carousel-container" id="carousel"></div>
         
-        <div class="menu-leaderboard" id="menu-leaderboard-container"></div>
+        <button type="button" class="menu-rank-trigger" id="menu-rank-trigger" aria-label="打开排行榜">🏆 排行榜</button>
         
-        <div style="position:absolute; bottom:3%; color:#666; font-size:12px; letter-spacing: 1px;">SWIPE TO CHOOSE LEVEL</div>
+        <div style="position:absolute; bottom:2%; color:#555; font-size:11px; letter-spacing: 1px;">左右滑动选关</div>
+    </div>
+
+    <div id="global-lb-modal" class="global-lb-modal" aria-hidden="true">
+        <div class="global-lb-backdrop" id="global-lb-backdrop"></div>
+        <div class="global-lb-panel" id="global-lb-panel">
+            <button type="button" class="modal-x" id="global-lb-x" aria-label="关闭">✕</button>
+            <div class="global-lb-heading">全球排行榜</div>
+            <div class="global-lb-sub">前十名榜单</div>
+            <div id="global-lb-your-bar" class="global-lb-your-bar"></div>
+            <div id="global-lb-list" class="global-lb-list"></div>
+        </div>
     </div>
 
     <div id="game-view" class="view hidden">
         <div id="game-container">
-            <canvas id="gameCanvas" width="750" height="1334"></canvas>
-            
-            <div class="navbar">
+            <div class="game-hud-row">
                 <div class="back-btn" onclick="backToMenu()">✕</div>
                 <div class="hud-info">
-                    <div class="score-box">SCORE: <span id="game-score">0</span></div>
+                    <div class="score-box">得分：<span id="game-score">0</span></div>
                     <div class="step-box-container" id="step-bg">
-                        <div class="step-box">STEPS: <span id="game-steps">20</span></div>
+                        <div class="step-box">步数：<span id="game-steps" class="step-num">20</span></div>
                     </div>
                 </div>
-                <div class="current-level-tag" id="game-lvl-num">LEVEL 1</div>
+                <div class="current-level-tag" id="game-lvl-num">关卡 1</div>
+            </div>
+            <div class="game-stage">
+                <div class="game-canvas-slot" id="game-canvas-slot">
+                    <canvas id="gameCanvas" width="750" height="1334"></canvas>
+                    <div id="combo-layer" aria-hidden="true"></div>
+                </div>
             </div>
 
             <div id="win-modal" class="modal">
-                <h2 style="color:#69F0AE">VICTORY</h2>
-                <div class="leaderboard-container" id="win-leaderboard"></div>
-                <button class="btn-main" onclick="nextLevel()">NEXT LEVEL</button>
+                <div class="modal-panel">
+                    <h2 style="color:#69F0AE">胜利</h2>
+                    <div class="leaderboard-container" id="win-leaderboard"></div>
+                    <button type="button" class="btn-main" onclick="nextLevel()">下一关</button>
+                </div>
             </div>
             
             <div id="fail-modal" class="modal">
-                <h2 id="fail-title" style="color:#FF5252">STUCK</h2>
-                <div class="leaderboard-container" id="fail-leaderboard"></div>
-                <button class="btn-main" onclick="restartLevel()">RETRY</button>
+                <div class="modal-panel">
+                    <button type="button" class="modal-x" onclick="backFromFail()" aria-label="关闭">✕</button>
+                    <h2 id="fail-title" style="color:#FF5252">挑战失败</h2>
+                    <div class="leaderboard-container" id="fail-leaderboard"></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn-main" onclick="restartLevel()">再来一次</button>
+                        <button type="button" class="btn-outline" onclick="backFromFail()">返回</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -186,7 +352,7 @@ function calculateGlobalScore() {
 let globalTotalScore = calculateGlobalScore();
 
 if (!playerName) {
-    playerName = "Player_" + Math.floor(Math.random() * 9000 + 1000);
+    playerName = "玩家_" + Math.floor(Math.random() * 9000 + 1000);
     localStorage.setItem('colorBlast_playerName', playerName);
 }
 
@@ -199,7 +365,7 @@ function saveProgress(lvl) {
 }
 
 function editPlayerName() {
-    let newName = prompt("ENTER YOUR NICKNAME:", playerName);
+    let newName = prompt("请输入昵称：", playerName);
     if (newName && newName.trim().length > 0) {
         playerName = newName.trim().substring(0, 10);
         localStorage.setItem('colorBlast_playerName', playerName);
@@ -207,34 +373,62 @@ function editPlayerName() {
     }
 }
 
-// 更新首页 UI
-function updateMenuUI() {
-    document.getElementById('menu-player-name').innerText = playerName;
-    document.getElementById('menu-total-score').innerText = globalTotalScore;
-    
-    let lbContainer = document.getElementById('menu-leaderboard-container');
-    let scores = JSON.parse(localStorage.getItem('colorBlast_globalLeaderboard')) || [
-        { name: "Alpha_Dog", score: 25000 },
-        { name: "PuzzleKing", score: 18500 },
-        { name: "Celine", score: 12000 }
-    ];
-    
+const DEFAULT_LEADERBOARD = [
+    { name: "阿尔法狗", score: 25000 },
+    { name: "拼图王", score: 18500 },
+    { name: "思琳", score: 12000 }
+];
+
+function syncLeaderboardStorage() {
+    let scores = JSON.parse(localStorage.getItem('colorBlast_globalLeaderboard')) || DEFAULT_LEADERBOARD.slice();
     let playerEntry = scores.find(s => s.name === playerName);
     if (playerEntry) {
         playerEntry.score = Math.max(playerEntry.score, globalTotalScore);
     } else if (globalTotalScore > 0) {
         scores.push({ name: playerName, score: globalTotalScore });
     }
-    
-    scores.sort((a,b) => b.score - a.score);
+    scores.sort((a, b) => b.score - a.score);
     localStorage.setItem('colorBlast_globalLeaderboard', JSON.stringify(scores));
-    
-    let lbHtml = `<div class="menu-lb-title">GLOBAL TOP 3</div>`;
-    scores.slice(0, 3).forEach((s, idx) => {
-        let isMe = (s.name === playerName) ? 'style="color:#69F0AE; font-weight:bold;"' : '';
-        lbHtml += `<div class="menu-lb-row"><span class="lb-rank">#${idx+1}</span><span class="menu-lb-name" ${isMe}>${s.name}</span><span class="lb-score" ${isMe}>${s.score}</span></div>`;
-    });
-    lbContainer.innerHTML = lbHtml;
+    return scores;
+}
+
+function updateMenuUI() {
+    document.getElementById('menu-player-name').innerText = playerName;
+    document.getElementById('menu-total-score').innerText = globalTotalScore;
+    syncLeaderboardStorage();
+}
+
+function openLeaderboardModal() {
+    const scores = syncLeaderboardStorage();
+    const idx = scores.findIndex(s => s.name === playerName);
+    const rank = idx >= 0 ? idx + 1 : null;
+    const myScore = idx >= 0 ? scores[idx].score : globalTotalScore;
+    const bar = document.getElementById('global-lb-your-bar');
+    if (rank) {
+        bar.innerHTML = '你的排名：<em>第 ' + rank + ' 名</em> · 最高得分：<em>' + myScore + '</em>';
+    } else {
+        bar.innerHTML = '尚未上榜 · 当前总分：<em>' + globalTotalScore + '</em>';
+    }
+    let listHtml = '';
+    const top = scores.slice(0, 10);
+    if (top.length === 0) {
+        listHtml = '<div class="global-lb-row"><span class="global-lb-name" style="text-align:center;width:100%;color:#888;">暂无数据</span></div>';
+    } else {
+        top.forEach((s, i) => {
+            const me = s.name === playerName ? ' is-me' : '';
+            listHtml += '<div class="global-lb-row' + me + '"><span class="global-lb-rank">#' + (i + 1) + '</span><span class="global-lb-name">' + s.name + '</span><span class="global-lb-score">' + s.score + '</span></div>';
+        });
+    }
+    document.getElementById('global-lb-list').innerHTML = listHtml;
+    const m = document.getElementById('global-lb-modal');
+    m.classList.add('is-open');
+    m.setAttribute('aria-hidden', 'false');
+}
+
+function closeLeaderboardModal() {
+    const m = document.getElementById('global-lb-modal');
+    m.classList.remove('is-open');
+    m.setAttribute('aria-hidden', 'true');
 }
 
 // --- 🎵 音效系统 ---
@@ -287,8 +481,8 @@ function renderMenu() {
         card.className = `level-card ${isLocked ? 'locked' : ''}`;
         const hue = (i * 40) % 360;
         const content = isLocked ? 
-            `<div class="card-content"><div class="lock-icon">🔒</div><div class="lvl-label">LOCKED</div></div>` : 
-            `<div class="card-content" style="color:hsl(${hue}, 80%, 60%)"><div class="lvl-label">LEVEL</div><div class="lvl-num">${i}</div></div>`;
+            `<div class="card-content"><div class="lock-icon">🔒</div><div class="lvl-label">未解锁</div></div>` : 
+            `<div class="card-content" style="color:hsl(${hue}, 80%, 60%)"><div class="lvl-label">关卡</div><div class="lvl-num">${i}</div></div>`;
         card.innerHTML = content; card.onclick = () => onCardClick(i, card);
         carousel.appendChild(card); cards.push(card);
     }
@@ -312,12 +506,13 @@ function onCardClick(lvl, el) {
 }
 
 // --- 🎮 游戏引擎与数值设计 ---
-const CONFIG = { GRID: 12, REFILL: 500, COLORS: ['#FF5252', '#448AFF', '#FFD740', '#69F0AE'] };
+const CONFIG = { GRID: 12, REFILL: 500, COLORS: ['#FF5252', '#448AFF', '#FFD740', '#69F0AE'], NUM_CONTAINERS: 6 };
 const STATE = {
     w: 750, h: 1334, level: 1,
     grid: [], containers: [], bullets: [], particles: [], confetti: [],
-    shake: 0, selected: null, won: false,
-    score: 0, steps: 20, comboMultiplier: 1 
+    shake: 0, selected: null, won: false, finished: false,
+    score: 0, steps: 20, comboMultiplier: 1,
+    elimCombo: 0, lastElimT: 0
 };
 
 const menuView = document.getElementById('menu-view'), gameView = document.getElementById('game-view');
@@ -326,15 +521,28 @@ const winModal = document.getElementById('win-modal'), failModal = document.getE
 
 function updateHUD() {
     document.getElementById('game-score').innerText = STATE.score;
-    document.getElementById('game-steps').innerText = STATE.steps;
+    const stepEl = document.getElementById('game-steps');
+    stepEl.innerText = STATE.steps;
     const bg = document.getElementById('step-bg');
-    if(STATE.steps <= 5) bg.classList.add('warning');
-    else bg.classList.remove('warning');
+    if(STATE.steps <= 5) {
+        bg.classList.add('warning');
+        stepEl.classList.add('step-num--warn');
+    } else {
+        bg.classList.remove('warning');
+        stepEl.classList.remove('step-num--warn');
+    }
 }
 
 // 👑 全新结算系统：步数红利 + 单关最高分记录
-function processGameEnd(isWin) {
-    let scoreTitle = "SCORE SECURED";
+function processGameEnd(isWin, failKind) {
+    if (STATE.finished) return;
+    STATE.finished = true;
+
+    if (!isWin) {
+        document.getElementById('fail-title').innerText = failKind === 'stuck' ? '无路可走' : '步数耗尽';
+    }
+
+    let scoreTitle = "得分结算";
     let detailHtml = ``;
 
     if(isWin) {
@@ -343,7 +551,7 @@ function processGameEnd(isWin) {
         if(STATE.steps > 0) {
             stepBonus = STATE.steps * 500;
             STATE.score += stepBonus;
-            detailHtml += `<div style="font-size:14px; color:#69F0AE; margin-top:10px;">STEP BONUS: +${stepBonus}</div>`;
+            detailHtml += `<div style="font-size:14px; color:#69F0AE; margin-top:10px;">步数奖励：+${stepBonus}</div>`;
         }
 
         // 刷新最高分逻辑
@@ -351,9 +559,9 @@ function processGameEnd(isWin) {
         if(STATE.score > prevHigh) {
             levelHighScores[STATE.level] = STATE.score;
             localStorage.setItem('colorBlast_levelScores', JSON.stringify(levelHighScores));
-            scoreTitle = "NEW RECORD!";
+            scoreTitle = "新纪录！";
         } else {
-            scoreTitle = "LEVEL CLEARED";
+            scoreTitle = "关卡通关";
         }
     }
     
@@ -369,7 +577,7 @@ function processGameEnd(isWin) {
         document.getElementById('win-leaderboard').innerHTML = `<div class="lb-title" style="color:#FFD740;">${scoreTitle}</div>${detailHtml}`;
         winModal.style.display='flex';
     } else {
-        document.getElementById('fail-leaderboard').innerHTML = `<div class="lb-title">FAILED</div><div style="font-size:42px; color:#888; margin-top:10px;">${STATE.score}</div>`;
+        document.getElementById('fail-leaderboard').innerHTML = `<div class="lb-title">挑战失败</div><div style="font-size:42px; color:#888; margin-top:10px;">${STATE.score}</div>`;
         failModal.style.display='flex';
     }
 }
@@ -380,37 +588,78 @@ function easeElastic(x) {
 }
 
 function startGame(lvl) {
-    STATE.level = lvl; document.getElementById('game-lvl-num').innerText = "LEVEL " + lvl;
+    STATE.level = lvl; document.getElementById('game-lvl-num').innerText = "关卡 " + lvl;
     menuView.classList.add('hidden'); gameView.classList.remove('hidden');
-    calcLayout(); initLevel(); loop();
+    initLevel(); loop();
+    bindGameStageLayout();
+    requestAnimationFrame(function() { layoutGameStage(); });
 }
 
 function backToMenu() {
     gameView.classList.add('hidden'); menuView.classList.remove('hidden');
     cancelAnimationFrame(window.rafId); STATE.selected = null;
+    STATE.finished = false;
     if(STATE.won && unlockedLevel < MAX_LEVEL) {
         setTimeout(() => { const nextCard = cards[unlockedLevel-1]; if(nextCard) nextCard.scrollIntoView({behavior: 'smooth', inline: 'center'}); }, 500);
     }
 }
 
 function calcLayout() {
-    STATE.gridSize = Math.floor(Math.min(STATE.w*0.9, STATE.h*0.45)/CONFIG.GRID);
-    STATE.gridX = (STATE.w - STATE.gridSize*CONFIG.GRID)/2; STATE.gridY = 180;
-    STATE.boxStartY = STATE.gridY + STATE.gridSize*CONFIG.GRID + 60;
-    STATE.boxW = (STATE.w - 72)/2; STATE.boxH = (STATE.h - STATE.boxStartY - 50)/3;
-    if(STATE.boxH > STATE.boxW*0.8) STATE.boxH = STATE.boxW*0.8;
+    STATE.gridSize = Math.floor(Math.min(STATE.w * 0.92, STATE.h * 0.42) / CONFIG.GRID);
+    STATE.gridX = (STATE.w - STATE.gridSize * CONFIG.GRID) / 2;
+    STATE.gridY = 130;
+    STATE.boxStartY = STATE.gridY + STATE.gridSize * CONFIG.GRID + 36;
+
+    const rows = 3;
+    STATE.hPad = 10;
+    STATE.gapCol = 10;
+    STATE.gapRow = 8;
+    STATE.bottomPad = 28;
+
+    STATE.containerPadX = 2;
+    STATE.containerPadY = 5;
+    STATE.bottomSlotGap = 6;
+
+    const padX = STATE.containerPadX, padY = STATE.containerPadY, G = STATE.bottomSlotGap;
+    const availH = STATE.h - STATE.boxStartY - STATE.bottomPad;
+    const bottomRowCellH = (availH - (rows - 1) * STATE.gapRow) / rows;
+
+    let T = Math.floor(bottomRowCellH - 2 * padY);
+    T = Math.max(32, T);
+
+    const availW = STATE.w - 2 * STATE.hPad;
+    const maxSingleBoxW = (availW - STATE.gapCol) / 2;
+    const innerW = 3 * T + 2 * G;
+    let boxW = innerW + 2 * padX;
+    if (boxW > maxSingleBoxW) {
+        T = Math.floor((maxSingleBoxW - 2 * padX - 2 * G) / 3);
+        T = Math.max(28, T);
+    }
+
+    STATE.bottomTile = T;
+    const innerW2 = 3 * T + 2 * G;
+    STATE.boxW = innerW2 + 2 * padX;
+    STATE.boxH = T + 2 * padY;
+    STATE.bottomRowCellH = bottomRowCellH;
+
+    const groupW = 2 * STATE.boxW + STATE.gapCol;
+    STATE.bottomGroupStartX = (STATE.w - groupW) / 2;
 }
 
 function createItem() { return {color:Math.floor(Math.random()*4), t:0}; }
 
 function initLevel() {
-    STATE.won=false; STATE.bullets=[]; STATE.particles=[]; STATE.confetti=[]; STATE.selected=null;
+    calcLayout();
+    STATE.won=false; STATE.finished=false; STATE.bullets=[]; STATE.particles=[]; STATE.confetti=[]; STATE.selected=null;
     STATE.score = 0;
     STATE.steps = Math.max(10, 25 - Math.floor(STATE.level * 1.5));
     STATE.comboMultiplier = 1;
+    STATE.elimCombo = 0; STATE.lastElimT = 0;
     updateHUD();
 
     winModal.style.display='none'; failModal.style.display='none';
+    const comboLayer = document.getElementById('combo-layer');
+    if (comboLayer) comboLayer.innerHTML = '';
     STATE.grid = [];
     for(let y=0; y<12; y++) {
         STATE.grid[y] = [];
@@ -421,8 +670,9 @@ function initLevel() {
     }
     if(STATE.level>=3) smoothMap();
     STATE.containers = [];
-    for(let i=0; i<6; i++) STATE.containers.push({id:i, slots:[null,null,null], locked:false});
+    for(let i=0; i<CONFIG.NUM_CONTAINERS; i++) STATE.containers.push({id:i, slots:[null,null,null], locked:false});
     refillContainers();
+    requestAnimationFrame(function() { layoutGameStage(); });
 }
 
 function smoothMap() {
@@ -439,12 +689,34 @@ function smoothMap() {
 }
 
 function refillContainers() {
-    let pool=[], coords=[];
-    for(let i=0; i<16; i++) pool.push({color:Math.floor(Math.random()*4), t:0});
-    for(let c=0; c<6; c++) for(let s=0; s<3; s++) if(!STATE.containers[c].slots[s]) coords.push({c,s});
-    for(let i=coords.length-1; i>0; i--) { let j=Math.floor(Math.random()*(i+1)); [coords[i],coords[j]]=[coords[j],coords[i]]; }
-    for(let i=0; i<Math.min(pool.length, coords.length); i++) STATE.containers[coords[i].c].slots[coords[i].s] = pool[i];
+    let pool = [], coords = [];
+    for(let c = 0; c < CONFIG.NUM_CONTAINERS; c++) {
+        for(let s = 0; s < 3; s++) {
+            if (!STATE.containers[c].slots[s]) coords.push({ c, s });
+        }
+    }
+    const need = coords.length;
+    for(let i = 0; i < need; i++) pool.push(createItem());
+    for(let i = coords.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [coords[i], coords[j]] = [coords[j], coords[i]];
+    }
+    for(let i = 0; i < need; i++) STATE.containers[coords[i].c].slots[coords[i].s] = pool[i];
     validateContainers();
+    ensureContainersFull();
+}
+
+function ensureContainersFull() {
+    let added = false;
+    for(let c = 0; c < CONFIG.NUM_CONTAINERS; c++) {
+        for(let s = 0; s < 3; s++) {
+            if (!STATE.containers[c].slots[s]) {
+                STATE.containers[c].slots[s] = createItem();
+                added = true;
+            }
+        }
+    }
+    if (added) validateContainers();
 }
 
 function validateContainers() {
@@ -457,6 +729,39 @@ function validateContainers() {
 
 window.nextLevel = function() { startGame(STATE.level+1); };
 window.restartLevel = function() { initLevel(); };
+window.backFromFail = function() {
+    failModal.style.display = 'none';
+    STATE.finished = false;
+    backToMenu();
+};
+
+const COMBO_WINDOW_MS = 1200;
+
+function showComboFloat(canvasX, canvasY, comboCount) {
+    const layer = document.getElementById('combo-layer');
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.className = 'combo-float';
+    el.style.left = ((canvasX / STATE.w) * 100) + '%';
+    el.style.top = ((canvasY / STATE.h) * 100) + '%';
+    el.textContent = comboCount >= 4 ? '太棒了！' : ('连击 ×' + comboCount);
+    layer.appendChild(el);
+    setTimeout(() => { el.remove(); }, 1050);
+}
+
+function consumeEliminationStep(canvasX, canvasY) {
+    if (STATE.finished) return;
+    STATE.steps = Math.max(0, STATE.steps - 1);
+    updateHUD();
+    const now = performance.now();
+    if (now - STATE.lastElimT > COMBO_WINDOW_MS) STATE.elimCombo = 0;
+    STATE.elimCombo++;
+    STATE.lastElimT = now;
+    if (STATE.elimCombo >= 2) showComboFloat(canvasX, canvasY, STATE.elimCombo);
+    if (!STATE.won && STATE.steps <= 0) {
+        processGameEnd(false, 'steps');
+    }
+}
 
 function draw() {
     ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0,0,STATE.w,STATE.h); ctx.save();
@@ -470,27 +775,36 @@ function draw() {
     }
     ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.strokeRect(STATE.gridX, STATE.gridY, STATE.gridSize*12, STATE.gridSize*12);
 
-    for(let i=0; i<6; i++) {
+    const padX = STATE.containerPadX, padY = STATE.containerPadY;
+    const T = STATE.bottomTile, G = STATE.bottomSlotGap;
+    const CONTAINER_RADIUS = 14;
+    const CONTAINER_FILL = '#4a4a52';
+    const CONTAINER_STROKE = 'rgba(255,255,255,0.14)';
+
+    for(let i=0; i<CONFIG.NUM_CONTAINERS; i++) {
         let r = getBoxRect(i);
-        ctx.fillStyle = "#2c2c2e";
-        drawRoundRect(r.x, r.y, r.w, r.h, 16);
-        let sw=r.w/3, ss=Math.min(sw*0.85, r.h*0.85), px=(sw-ss)/2, py=(r.h-ss)/2;
-        
+        ctx.beginPath();
+        ctx.roundRect(r.x, r.y, r.w, r.h, CONTAINER_RADIUS);
+        ctx.fillStyle = CONTAINER_FILL;
+        ctx.fill();
+        ctx.strokeStyle = CONTAINER_STROKE;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        let innerX = r.x + padX, innerY = r.y + padY;
+        let innerH = r.h - 2 * padY;
+        let ss = T;
+        let sy = innerY + (innerH - ss) / 2;
         for(let s=0; s<3; s++) {
-            let sx=r.x+s*sw+px, sy=r.y+py; 
-            ctx.fillStyle="#000"; drawRoundRect(sx,sy,ss,ss,8);
-            
-            let it=STATE.containers[i].slots[s];
+            let sx = innerX + s * (T + G);
+            let it = STATE.containers[i].slots[s];
             let isSelected = (STATE.selected && STATE.selected.c === i && STATE.selected.s === s);
-            
-            if(it) {
-                drawItem(sx, sy, ss, it.color, isSelected ? 1.15 : easeElastic(it.t));
-            }
-            
-            if(isSelected) {
-                ctx.save(); ctx.translate(sx+ss/2, sy+ss/2);
-                ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
-                ctx.beginPath(); ctx.roundRect(-ss/2-4, -ss/2-4, ss+8, ss+8, 12); ctx.stroke();
+            if (!it) continue;
+            drawItem(sx, sy, ss, it.color, isSelected ? 1.12 : easeElastic(it.t));
+            if (isSelected) {
+                ctx.save(); ctx.translate(sx + ss / 2, sy + ss / 2);
+                ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.roundRect(-ss / 2 - 3, -ss / 2 - 3, ss + 6, ss + 6, 10); ctx.stroke();
                 ctx.restore();
             }
         }
@@ -510,20 +824,79 @@ function drawItem(x,y,s,c,sc){
     ctx.fillStyle="rgba(255,255,255,0.3)"; ctx.beginPath(); ctx.roundRect(-s/2+4, -s/2+4, s-8, s/2-6, 8); ctx.fill();
     ctx.restore();
 }
-function getBoxRect(i){
-    let r=Math.floor(i/2), c=i%2, sx=(STATE.w-(STATE.boxW*2+24))/2;
-    return {x:sx+c*(STATE.boxW+24), y:STATE.boxStartY+r*(STATE.boxH+24), w:STATE.boxW, h:STATE.boxH};
+function getBoxRect(i) {
+    let row = Math.floor(i / 2), col = i % 2;
+    let cellY = STATE.boxStartY + row * (STATE.bottomRowCellH + STATE.gapRow);
+    let yOff = (STATE.bottomRowCellH - STATE.boxH) / 2;
+    if (yOff < 0) yOff = 0;
+    return {
+        x: STATE.bottomGroupStartX + col * (STATE.boxW + STATE.gapCol),
+        y: cellY + yOff,
+        w: STATE.boxW,
+        h: STATE.boxH
+    };
 }
 
-function getPos(e){ let r=canvas.getBoundingClientRect(); return {x:(e.clientX-r.left)*(750/r.width), y:(e.clientY-r.top)*(1334/r.height)}; }
-function getHit(tx,ty){
-    for(let i=0; i<6; i++){ let b=getBoxRect(i); if(tx>=b.x && tx<=b.x+b.w && ty>=b.y && ty<=b.y+b.h) return {c:i, s:Math.floor((tx-b.x)/(b.w/3))}; } return null;
+function pickBottomSlotFromLocalX(ix, T, G) {
+    for (let k = 0; k < 3; k++) {
+        let x0 = k * (T + G);
+        if (ix >= x0 && ix < x0 + T) return k;
+    }
+    let best = 0, bestD = 1e9;
+    for (let k = 0; k < 3; k++) {
+        let cx = k * (T + G) + T / 2;
+        let d = Math.abs(ix - cx);
+        if (d < bestD) { bestD = d; best = k; }
+    }
+    return best;
+}
+
+function getPos(e) {
+    let r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+}
+
+function layoutGameStage() {
+    const slot = document.getElementById('game-canvas-slot');
+    if (!slot || !canvas) return;
+    let mw = slot.clientWidth, mh = slot.clientHeight;
+    if (mw < 2 || mh < 2) return;
+    const W = canvas.width, H = canvas.height;
+    let w = mw, h = (w * H) / W;
+    if (h > mh) { h = mh; w = (h * W) / H; }
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+}
+
+let gameStageResizeObserver;
+function bindGameStageLayout() {
+    const stage = document.querySelector('.game-stage');
+    if (!stage || gameStageResizeObserver) return;
+    gameStageResizeObserver = new ResizeObserver(function() { layoutGameStage(); });
+    gameStageResizeObserver.observe(stage);
+    window.addEventListener('resize', layoutGameStage);
+}
+function getHit(tx, ty) {
+    const padX = STATE.containerPadX, padY = STATE.containerPadY;
+    const T = STATE.bottomTile, G = STATE.bottomSlotGap;
+    const innerH = STATE.boxH - 2 * padY;
+    for (let i = 0; i < CONFIG.NUM_CONTAINERS; i++) {
+        let b = getBoxRect(i);
+        if (tx < b.x || tx > b.x + b.w || ty < b.y || ty > b.y + b.h) continue;
+        let ix = tx - b.x - padX;
+        let iy = ty - b.y - padY;
+        let innerW = 3 * T + 2 * G;
+        if (ix < 0 || ix > innerW || iy < 0 || iy > innerH) continue;
+        let s = pickBottomSlotFromLocalX(ix, T, G);
+        return { c: i, s: s };
+    }
+    return null;
 }
 
 // 点击与置换逻辑
 canvas.addEventListener('pointerdown', e => {
     e.preventDefault(); 
-    if(STATE.won) return;
+    if(STATE.won || STATE.finished) return;
     
     let p = getPos(e), h = getHit(p.x, p.y);
     
@@ -553,16 +926,12 @@ canvas.addEventListener('pointerdown', e => {
         STATE.selected = null; 
         SoundFX.playPlace(); 
 
-        STATE.steps--;
-        STATE.comboMultiplier = 1;
-        updateHUD();
-
         let match1 = checkMatch(c1);
         let match2 = (c1 !== c2) ? checkMatch(c2) : false;
 
         if (!match1 && !match2) {
-            if (STATE.steps <= 0) checkLose(true); 
-            else checkLose(false); 
+            STATE.comboMultiplier = 1;
+            if (STATE.steps <= 0 && !STATE.won) processGameEnd(false, 'steps');
         }
     } else {
         if (STATE.containers[h.c].slots[h.s]) {
@@ -571,17 +940,6 @@ canvas.addEventListener('pointerdown', e => {
         }
     }
 });
-
-function checkLose(outOfSteps = false){
-    if(outOfSteps) {
-        document.getElementById('fail-title').innerText = "OUT OF STEPS";
-        processGameEnd(false); return;
-    }
-    for(let c of STATE.containers) if(c.slots.includes(null)) return;
-    if(STATE.containers.some(c=>c.locked)) return;
-    document.getElementById('fail-title').innerText = "STUCK";
-    processGameEnd(false);
-}
 
 function checkMatch(i){
     let c=STATE.containers[i]; if(c.slots.some(s=>!s)) return false;
@@ -592,7 +950,7 @@ function checkMatch(i){
         c.slots=[null,null,null];
         setTimeout(()=>{
             if(!c.slots[0]){ 
-                let n1=createItem(), n2=createItem(), n3=createItem(); c.slots=[n1,n2,n3]; c.locked=false; validateContainers(); checkLose(false); 
+                let n1=createItem(), n2=createItem(), n3=createItem(); c.slots=[n1,n2,n3]; c.locked=false; validateContainers(); 
             }
         }, CONFIG.REFILL); return true;
     } return false;
@@ -636,6 +994,7 @@ function update() {
     for(let i=STATE.bullets.length-1; i>=0; i--) {
         let b=STATE.bullets[i], dx=b.tx-b.x, dy=b.ty-b.y, d=Math.sqrt(dx*dx+dy*dy); b.angle+=0.3;
         if(d<30) {
+            if (STATE.finished) { STATE.bullets.splice(i,1); continue; }
             SoundFX.playMerge(); STATE.shake=20; 
             
             STATE.score += Math.floor(100 * STATE.comboMultiplier);
@@ -643,6 +1002,7 @@ function update() {
             updateHUD();
 
             if(b.v) floodFill(b.tx, b.ty, b.color);
+            consumeEliminationStep(b.x, b.y);
             for(let k=0;k<20;k++) STATE.particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*25,vy:(Math.random()-0.5)*25,life:1,color:b.color});
             STATE.bullets.splice(i,1);
         } else { b.x+=dx/d*40; b.y+=dy/d*40; }
@@ -651,6 +1011,13 @@ function update() {
 }
 
 function loop() { update(); draw(); window.rafId = requestAnimationFrame(loop); }
+
+document.getElementById('menu-rank-trigger').addEventListener('click', function(e) {
+    e.preventDefault();
+    openLeaderboardModal();
+});
+document.getElementById('global-lb-backdrop').addEventListener('click', closeLeaderboardModal);
+document.getElementById('global-lb-x').addEventListener('click', closeLeaderboardModal);
 
 renderMenu();
 </script>
